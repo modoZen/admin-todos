@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import * as yup from "yup";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -26,4 +27,30 @@ export async function GET(request: Request) {
   });
 
   return NextResponse.json(todos);
+}
+
+const todoSchema = yup.object({
+  description: yup.string().required("La descripción es requerida"),
+  complete: yup.boolean().optional().default(false),
+});
+
+export async function POST(request: Request) {
+  try {
+    const { complete, description } = todoSchema.validateSync(
+      await request.json(),
+    );
+
+    const todo = await prisma.todo.create({
+      data: {
+        description,
+        complete,
+      },
+    });
+
+    return NextResponse.json(todo, { status: 201 });
+  } catch (error) {
+    if (error instanceof yup.ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+  }
 }
